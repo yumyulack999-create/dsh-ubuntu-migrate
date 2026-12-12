@@ -29,10 +29,10 @@ pnpm -v >/dev/null 2>&1 && pass "pnpm $(pnpm -v)" || fail "pnpm 不可用（dsh 
 [ -f "$DSH_CLI" ] && pass "CLI 入口存在：$DSH_CLI" || fail "CLI 入口缺失"
 
 echo "== 配置 =="
-[ -f "$DSH_HOME/prompt-inject.md" ] && pass "prompt-inject.md（$(wc -c <"$DSH_HOME/prompt-inject.md") 字节）" || fail "prompt-inject.md 缺失"
+[ -f "$DSH_HOME/prompt-inject.md" ] && pass "prompt-inject.md（$(wc -c <"$DSH_HOME/prompt-inject.md") 字节）" || printf '  [--] 未提供个人 prompt-inject.md（可选）\n'
 [ -f "$PROFILE_DIR/cordis.patch.yml" ] && pass "profile 补丁层存在" || fail "profile 补丁层缺失"
-[ -d "$DSH_HOME/.agent-presets" ] && pass "助手预设：$(ls "$DSH_HOME/.agent-presets" | tr '\n' ' ')" || fail "助手预设缺失"
-[ -d "$DSH_HOME/redteam/skills" ] && pass "红队技能 $(ls "$DSH_HOME/redteam/skills" | wc -l) 个" || fail "红队技能缺失"
+[ -d "$DSH_HOME/.agent-presets" ] && pass "助手预设：$(ls "$DSH_HOME/.agent-presets" | tr '\n' ' ')" || printf '  [--] 未提供个人助手预设（可选）\n'
+[ -d "$DSH_HOME/redteam/skills" ] && pass "红队技能 $(ls "$DSH_HOME/redteam/skills" | wc -l) 个" || printf '  [--] 未提供红队技能（可选）\n'
 [ -f "$DSH_HOME/.env" ] && pass ".env 存在（权限 $(stat -c %a "$DSH_HOME/.env")）" || fail ".env 缺失"
 if grep -q '^DEEPKEY_API_KEY=.\+' "$DSH_HOME/.env" 2>/dev/null; then
   pass "DEEPKEY_API_KEY 已填"

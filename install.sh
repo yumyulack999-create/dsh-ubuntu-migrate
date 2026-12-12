@@ -168,16 +168,33 @@ run "$DSH_BIN" plugin --profile "$DSH_PROFILE" add --config.auto-install-peers=f
     "$HERE/plugins/dsh-server-monitor"
 
 # ── 5. 铺配置 ──────────────────────────────────────────────────────────────
-say "复制配置：prompt-inject.md / 助手预设 / 红队技能 / qwen 状态"
+say "复制可选配置：prompt-inject.md / 助手预设 / 红队技能 / qwen 状态"
 run mkdir -p "$DSH_HOME" "$PROFILE_DIR"
-run cp -f "$PAYLOAD/prompt-inject.md" "$DSH_HOME/prompt-inject.md"
-run cp -R "$PAYLOAD/agent-presets/." "$DSH_HOME/.agent-presets/"
-run mkdir -p "$DSH_HOME/redteam"
-run cp -R "$PAYLOAD/redteam/." "$DSH_HOME/redteam/"
-run chmod +x "$DSH_HOME/redteam/setup.sh"
-run chmod -R u+rwX,go+rX "$DSH_HOME/redteam"
-run mkdir -p "$DSH_HOME/qwen-studio/state"
-run cp -f "$PAYLOAD/qwen-studio/state/runtime-config.json" "$DSH_HOME/qwen-studio/state/runtime-config.json"
+if [ -f "$PAYLOAD/prompt-inject.md" ]; then
+  run cp -f "$PAYLOAD/prompt-inject.md" "$DSH_HOME/prompt-inject.md"
+else
+  warn "未提供 payload/prompt-inject.md，跳过个人提示词"
+fi
+if [ -d "$PAYLOAD/agent-presets" ]; then
+  run mkdir -p "$DSH_HOME/.agent-presets"
+  run cp -R "$PAYLOAD/agent-presets/." "$DSH_HOME/.agent-presets/"
+else
+  warn "未提供 payload/agent-presets，跳过个人助手预设"
+fi
+if [ -d "$PAYLOAD/redteam" ]; then
+  run mkdir -p "$DSH_HOME/redteam"
+  run cp -R "$PAYLOAD/redteam/." "$DSH_HOME/redteam/"
+  [ ! -f "$PAYLOAD/redteam/setup.sh" ] || run chmod +x "$DSH_HOME/redteam/setup.sh"
+  run chmod -R u+rwX,go+rX "$DSH_HOME/redteam"
+else
+  warn "未提供 payload/redteam，跳过红队技能"
+fi
+if [ -f "$PAYLOAD/qwen-studio/state/runtime-config.json" ]; then
+  run mkdir -p "$DSH_HOME/qwen-studio/state"
+  run cp -f "$PAYLOAD/qwen-studio/state/runtime-config.json" "$DSH_HOME/qwen-studio/state/runtime-config.json"
+else
+  warn "未提供 payload/qwen-studio/state/runtime-config.json，跳过 Qwen Studio 状态"
+fi
 say "写入补丁层：$PROFILE_DIR/cordis.patch.yml"
 if [ -f "$PROFILE_DIR/cordis.patch.yml" ] && [ "$DRY_RUN" = 0 ]; then
   cp -f "$PROFILE_DIR/cordis.patch.yml" "$PROFILE_DIR/cordis.patch.yml.bak.$(date +%Y%m%d%H%M%S)"
