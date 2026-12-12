@@ -313,16 +313,14 @@ async function route(req, res, connection) {
 }
 
 export const name = 'dsh-workspace-manager';
-export const inject = ['connection', 'connection.authentication', 'webServer'];
+export const inject = ['connection', 'webServer'];
 
 export function apply(ctx) {
-  ctx.inject(['connection', 'connection.authentication'], connection => {
-    ctx.inject(['webServer'], web => {
-      web.effect(() => web.webServer.register({
-        kind: 'prefix',
-        path: routeRoot,
-        handler: (req, res) => route(req, res, connection.connection),
-      }), 'dsh-workspace-manager HTTP routes');
-    });
+  ctx.inject(['connection', 'webServer'], host => {
+    host.effect(() => host.webServer.register({
+      kind: 'prefix',
+      path: routeRoot,
+      handler: (req, res) => route(req, res, host.connection),
+    }), 'dsh-workspace-manager HTTP routes');
   });
 }

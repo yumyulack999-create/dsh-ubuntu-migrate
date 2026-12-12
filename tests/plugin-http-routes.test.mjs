@@ -16,8 +16,9 @@ function registeredRoute(apply, connection) {
   };
   const context = {
     inject(names, callback) {
-      if (names.includes('connection')) callback({ connection });
-      else if (names.includes('webServer')) callback(web);
+      if (names.includes('connection') && names.includes('webServer')) {
+        callback({ ...web, connection });
+      }
     },
   };
 
