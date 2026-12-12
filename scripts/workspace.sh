@@ -7,7 +7,7 @@
 #                                   [--with-cache] [--no-attachments] [--exclude NAME] [--dry-run]
 #   bash scripts/workspace.sh inspect ARCHIVE [--verify] [-v]
 #   bash scripts/workspace.sh import  ARCHIVE [--target PATH] [--map OLD=NEW] [--as-title T]
-#                                   [--merge auto|new|skip] [--restore-files]
+#                                   [--merge auto|new|skip] [--restore-files] [--allow-running --dry-run]
 #                                   [--with-cache] [--no-flags] [--force] [--dry-run]
 #
 # 环境变量：DSH_HOME / DSH_PORT（导入前会检查服务是否在跑）
@@ -64,9 +64,18 @@ case "$cmd" in
     exec python3 "$PY" --home "$DSH_HOME" export "$@"
     ;;
   import|import-upload)
+    allow_running=0
+    dry_run=0
+    forwarded=()
     for a in "$@"; do
       case "$a" in -h|--help) exec python3 "$PY" --home "$DSH_HOME" "$cmd" "$@" ;; esac
+      case "$a" in
+        --allow-running) allow_running=1 ;;
+        --dry-run) dry_run=1; forwarded+=("$a") ;;
+        *) forwarded+=("$a") ;;
+      esac
     done
+    [ "$allow_running" = 0 ] || [ "$dry_run" = 1 ] || die "--allow-running 仅可与 --dry-run 一起使用"
 
     # 注册表改完要重启才生效；服务在跑时它的内存副本会覆盖我们的改动
     # 只对「本机受管实例」（默认 $HOME/dsh-home）做这项检查，外部 DSH_HOME 不受影响
@@ -77,15 +86,19 @@ case "$cmd" in
        && ss -ltn 2>/dev/null | grep -q "127.0.0.1:$DSH_PORT"; then
       force=0
       for a in "$@"; do [ "$a" = "--force" ] && force=1; done
-      if [ "$force" = 0 ]; then
+      if [ "$force" = 0 ] && [ "$allow_running" = 0 ]; then
         warn "受管实例正在监听 127.0.0.1:$DSH_PORT：导入会被运行中的内存注册表覆盖"
         echo "    先停： ~/dshctl.sh stop   （看门狗一分钟内会拉起，可先 crontab -e 注释掉）"
         echo "    或者加 --force，导入后立刻 ~/dshctl.sh restart"
         die "导入中止"
       fi
-      warn "--force：服务在跑也照做，导入后请立刻 ~/dshctl.sh restart"
+      if [ "$force" = 1 ]; then
+        warn "--force：服务在跑也照做，导入后请立刻 ~/dshctl.sh restart"
+      else
+        warn "--allow-running --dry-run：只生成只读导入计划，不写入数据"
+      fi
     fi
-    exec python3 "$PY" --home "$DSH_HOME" "$cmd" "$@"
+    exec python3 "$PY" --home "$DSH_HOME" "$cmd" "${forwarded[@]}"
     ;;
   *)
     die "未知子命令：$cmd（list|export|inspect|import）"

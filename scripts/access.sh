@@ -46,7 +46,7 @@ EDGE_BASIC_USER=admin
 EDGE_WHITELIST=off
 EDGE_PUBLIC_HOST=""
 EDGE_PUBLIC_PORT=""
-EDGE_CLIENT_MAX_BODY=256m
+EDGE_CLIENT_MAX_BODY=5g
 EDGE_KEEP_LOGS=off
 EDGE_RESTART_PAGE=1
 
@@ -66,6 +66,8 @@ load_conf() {
   [ -f "$CONF" ] || return 0
   # shellcheck disable=SC1090
   . "$CONF"
+  # Upgrade the previous built-in default while preserving explicit custom limits.
+  [ "${EDGE_CLIENT_MAX_BODY:-}" = 256m ] && EDGE_CLIENT_MAX_BODY=5g
   DSH_ACCESS_PROFILE="${DSH_ACCESS_PROFILE:-}"
 }
 
@@ -497,7 +499,7 @@ EDGE_BASIC_USER=admin
 # 客户端访问用的地址（跳板公网 IP 或域名），决定 cookie 的 authority
 EDGE_PUBLIC_HOST=
 EDGE_WHITELIST=203.0.113.10          # 跳板公网 IP；off 表示不限制
-EDGE_CLIENT_MAX_BODY=256m
+EDGE_CLIENT_MAX_BODY=5g
 EDGE_KEEP_LOGS=off
 EOF
 }

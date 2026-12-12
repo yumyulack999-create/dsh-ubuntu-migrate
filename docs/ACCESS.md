@@ -48,7 +48,7 @@ bash scripts/access.sh jump-apply <DSH公网IP> <跳板公网IP> 443
 | `EDGE_WHITELIST` | `off` | 跳板 IP，逗号分隔；`off` 不限制 |
 | `EDGE_PUBLIC_HOST` | 白名单首 IP | 客户端访问用的地址 → `DSH_TRUSTED_HOST` |
 | `EDGE_PUBLIC_PORT` | 空（443/80） | 非标端口时带 `:port` |
-| `EDGE_CLIENT_MAX_BODY` | `256m` | 附件上传上限 |
+| `EDGE_CLIENT_MAX_BODY` | `5g` | 网关请求体上限，支持工作区大归档上传 |
 | `EDGE_KEEP_LOGS` | `off` | `off` 时 `access_log off` |
 
 ## 4. iptables 结构（固定 5 个坑的处理）

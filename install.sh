@@ -159,6 +159,14 @@ else
       "$PLUGINS/dsh-purge-community-1.7.26.tgz" "$PLUGINS/dsh-qwen-studio-3.1.3.tgz"
 fi
 
+say "安装工作区导入 / 导出界面插件"
+run "$DSH_BIN" plugin --profile "$DSH_PROFILE" add --config.auto-install-peers=false --config.node-linker=hoisted \
+    "$HERE/plugins/dsh-workspace-manager"
+
+say "安装服务器状态监控插件"
+run "$DSH_BIN" plugin --profile "$DSH_PROFILE" add --config.auto-install-peers=false --config.node-linker=hoisted \
+    "$HERE/plugins/dsh-server-monitor"
+
 # ── 5. 铺配置 ──────────────────────────────────────────────────────────────
 say "复制配置：prompt-inject.md / 助手预设 / 红队技能 / qwen 状态"
 run mkdir -p "$DSH_HOME" "$PROFILE_DIR"

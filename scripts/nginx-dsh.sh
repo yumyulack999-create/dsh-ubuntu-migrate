@@ -35,7 +35,7 @@ server {
     listen [::]:80;
     server_name $DSH_PUBLIC_HOST;
 
-    client_max_body_size 512m;
+    client_max_body_size 5g;
     proxy_request_buffering off;
     proxy_buffering off;
     proxy_cache off;

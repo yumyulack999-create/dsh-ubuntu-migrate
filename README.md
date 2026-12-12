@@ -39,6 +39,7 @@
   `local / public / gateway / gateway-jump / wg`，自动处理 nginx、TLS、basic auth、iptables 白名单与持久化
 - **工作区搬场**：`scripts/workspace.sh` 导出/导入工作区（会话日志 + 注册表 + 附件，
   可选项目文件），幂等合并、摘要校验、冲突保护、路径重映射
+- **服务器状态面板**：主界面实时查看 CPU、内存、DSH 所在文件系统占用率和服务器基础信息
 - **可回滚**：`scripts/uninstall.sh` 支持 revert 补丁、卸载、可选删数据
 
 ---
@@ -95,8 +96,14 @@ bash scripts/workspace.sh import 包.tar.gz      # 合并进本机 DSH_HOME（�
 才备份后替换；`--map 旧路径=新路径` 可以把工作区还原到别的目录——这时会逐帧改写会话日志
 头部里的 `cwd`（DSH 会校验它与所在目录一致，不改就会被判 `corrupt session log`）。
 
-在界面里也能用：导出后包会作为文件卡片出现，点一下即下载；导入把 `.tar.gz` 拖进对话，
-再跑 `bash scripts/workspace.sh import-upload`（自动找最新上传的包）。
+安装时会加入「设置 → 工作区迁移」界面。既有部署使用原有安装参数重新运行更新版 `install.sh`，再执行 `~/dshctl.sh restart` 即可启用。可以查看工作区清单、导出全部工作区并下载 `.tar.gz`，
+也可以上传最大 5 GiB 的归档、预览校验和冲突计划、设置路径映射，再确认导入。导入时界面会自动停止 DSH、
+应用归档并重启服务。默认包含完整会话事件流，因此对话与工具调用记忆会随工作区恢复；
+项目文件树默认不打包，可勾选附带。
+
+主界面侧栏的「服务器状态」面板每 3 秒刷新一次，展示 CPU、内存和 DSH 家目录所在文件系统使用率，以及主机名、系统版本、架构、运行时间和 Node.js 版本。
+
+仍可使用 `scripts/workspace.sh` 命令行完成单工作区导出、离线校验和高级导入选项。
 
 细节（projectKey 编码、投影缓存、服务在跑时的覆盖风险）见 [docs/WORKSPACE.md](docs/WORKSPACE.md)。
 
@@ -178,6 +185,7 @@ scripts/dshctl.sh       运维入口：status|start|stop|restart|logs|token|veri
 scripts/watchdog.sh     看门狗（cron 每分钟）
 scripts/verify.sh       验收清单（含工作区一节）
 scripts/workspace.sh    工作区导出/导入入口：list|export|inspect|import
+plugins/dsh-server-monitor/  主界面服务器状态面板插件
 scripts/workspace.py    实现（tar 打包、注册表合并、sha256 校验）
 scripts/access.sh       访问模式：apply|show|doctor|rollback|jump-apply
 scripts/session-log.mjs 会话日志 zstd 帧读写（读头部 cwd / 换路径改写）

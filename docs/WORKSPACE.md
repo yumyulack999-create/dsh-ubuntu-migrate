@@ -26,26 +26,18 @@ DSH 里的「工作区」是三样东西的组合：
 
 ---
 
-## 在界面里用（不敲命令）
+## 在界面里用
 
-**导出 → 直接下载**：包导出到工作区目录后，会以文件卡片出现在对话里，点一下即下载。
+安装后打开 DSH「设置 → 工作区迁移」。既有部署需使用原有的 DSH_HOME、profile 和访问模式参数重新运行更新版 `install.sh`，更新插件与后台守护脚本后再用 `~/dshctl.sh restart` 重启。
 
-```bash
-bash scripts/workspace.sh export --workspace /srv/myproj -o /srv/myproj/.ws-exports
-# 然后在对话里让它 present（或直接在界面的文件面板里下载）
-```
+- 导出会把全部工作区打成 `.tar.gz` 并直接下载。默认带会话日志、工作区登记、附件和会话使用的 agent preset。勾选后也会附带工作区目录文件。
+- 导入支持上传最大 5 GiB 的 `.tar.gz`，界面先验证 manifest 中每个文件的 SHA-256，再展示导入计划。可添加多条 `旧路径 => 新路径` 映射，也可选择还原项目文件。
+- 冲突默认阻止导入。勾选「强制处理冲突」后，重复但内容不同的会话目录会先备份再替换。
+- 确认导入后，后台会暂停看门狗、停止 DSH、合并归档并自动重启服务。导入失败会重新启动服务，日志保存在 `$DSH_HOME/logs/workspace-ui-import.log`。
 
-**导入 → 界面上直接拖**：把 `.tar.gz` 拖进对话（走附件上传，落到
-`$DSH_HOME/attachments/v1/objects/`），然后：
+导出正在写入的会话时，最后一段事件可能尚未落盘。需要完整快照时，先结束正在进行的会话再导出。界面操作与命令行共用同一套归档、校验和冲突处理实现。
 
-```bash
-bash scripts/workspace.sh import-upload          # 自动找最新上传的 gzip 包
-bash scripts/workspace.sh import-upload --dry-run
-```
-
-`import-upload` 会按 gzip 魔数 + 修改时间挑出最新那个上传文件，其余参数与 `import`
-完全一致（`--map` / `--target` / `--restore-files` / `--force`）。
-注意导入要停服务：界面终端里先 `~/dshctl.sh stop`（会断开界面），或用 SSH 执行。
+没有界面插件时，仍可把 `.tar.gz` 拖进对话，然后执行 `bash scripts/workspace.sh import-upload --dry-run` 预览，或按下方命令行流程导入。
 
 ## 常用命令
 

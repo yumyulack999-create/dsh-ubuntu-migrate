@@ -41,7 +41,7 @@ else
 fi
 
 echo "== 插件 =="
-for p in dsh-purge-community dsh-qwen-studio yaml; do
+for p in dsh-purge-community dsh-qwen-studio yaml dsh-workspace-manager dsh-server-monitor; do
   [ -d "$PROFILE_DIR/node_modules/$p" ] && pass "$p 已安装" || fail "$p 未安装"
 done
 

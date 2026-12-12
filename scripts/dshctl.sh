@@ -14,8 +14,12 @@ DSH_TRUSTED_HOST="${DSH_TRUSTED_HOST:-}"
 LAUNCHER="${DSH_LAUNCHER:-$HOME/dsh-ubuntu-migrate/bin/dsh.sh}"
 WATCHDOG="${DSH_WATCHDOG:-$HOME/dsh-watchdog.sh}"
 WS_TOOL="${DSH_WS_TOOL:-$HOME/dsh-ubuntu-migrate/scripts/workspace.sh}"
+export DSH_WS_TOOL="$WS_TOOL"
+export DSH_WS_IMPORT_RUNNER="${DSH_WS_IMPORT_RUNNER:-$(dirname "$WS_TOOL")/workspace-ui-import.sh}"
+export DSHCTL="${DSHCTL:-$HOME/dshctl.sh}"
 
 export DSH_HOME
+export DSH_PORT DSH_BIND
 export PATH="$DSH_PREFIX/node/bin:$DSH_PREFIX/bin:$PATH"
 
 running() { ss -ltn 2>/dev/null | grep -q "$DSH_BIND:$DSH_PORT"; }

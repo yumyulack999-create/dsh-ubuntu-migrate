@@ -14,12 +14,22 @@ DSH_TRUSTED_HOST="${DSH_TRUSTED_HOST:-}"
 LAUNCHER="${DSH_LAUNCHER:-$HOME/dsh-ubuntu-migrate/bin/dsh.sh}"
 
 export DSH_HOME
+export DSH_PORT DSH_BIND
 export PATH="$DSH_PREFIX/node/bin:$DSH_PREFIX/bin:$PATH"
+export DSH_WS_TOOL="${DSH_WS_TOOL:-$HOME/dsh-ubuntu-migrate/scripts/workspace.sh}"
+export DSH_WS_IMPORT_RUNNER="${DSH_WS_IMPORT_RUNNER:-$HOME/dsh-ubuntu-migrate/scripts/workspace-ui-import.sh}"
+export DSHCTL="${DSHCTL:-$HOME/dshctl.sh}"
+
+# UI 导入期间由 workspace-ui-import.sh 暂停看门狗，避免覆盖注册表。
+[ -e "$DSH_HOME/.workspace-import-in-progress" ] && exit 0
 
 exec 9>/tmp/dsh-watchdog.lock
 flock -n 9 || exit 0
 
 ss -ltn 2>/dev/null | grep -q "$DSH_BIND:$DSH_PORT" && exit 0
+
+# 与 UI 导入器的停服操作竞态复核，避免刚停服就被本轮 watchdog 拉起。
+[ -e "$DSH_HOME/.workspace-import-in-progress" ] && exit 0
 
 mkdir -p "$DSH_HOME/logs"
 
