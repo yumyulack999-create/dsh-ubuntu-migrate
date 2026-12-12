@@ -9,8 +9,8 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 const execFileAsync = promisify(execFile);
-const routeRoot = '/dsh-workspace-manager/';
-const apiRoot = `${routeRoot}api/`;
+const routeRoot = '/dsh-workspace-manager';
+const apiRoot = `${routeRoot}/api/`;
 const maxUploadBytes = 5 * 1024 * 1024 * 1024;
 let importQueued = false;
 
@@ -77,6 +77,28 @@ function assertLocalRequest(req, write = false) {
       throw Object.assign(new Error('跨站请求已拒绝'), { status: 403 });
     }
   }
+}
+
+function admitOwnerRequest(connection, req, res) {
+  let admission;
+  try { admission = connection?.admit(req); }
+  catch {
+    json(res, 503, { error: 'DSH 登录验证暂不可用' });
+    return false;
+  }
+  if (!admission || typeof admission !== 'object') {
+    json(res, 503, { error: 'DSH 登录验证暂不可用' });
+    return false;
+  }
+  if ('rejection' in admission) {
+    json(res, admission.rejection, { error: '请先通过 DSH 登录后再管理工作区' });
+    return false;
+  }
+  if (admission.peer?.principal?.kind !== 'owner') {
+    json(res, 403, { error: '只有 DSH 所有者可以管理工作区' });
+    return false;
+  }
+  return true;
 }
 
 async function readJson(req, limit = 64 * 1024) {
@@ -151,10 +173,10 @@ async function verifyAndPreview(config, archive, options) {
   return { verified, plan };
 }
 
-async function route(req, res, peer) {
-  if (!peer) return json(res, 401, { error: '请先通过 DSH 登录后再管理工作区' });
+async function route(req, res, connection) {
   const config = locations();
   try {
+    if (!admitOwnerRequest(connection, req, res)) return;
     assertLocalRequest(req, req.method !== 'GET' && req.method !== 'HEAD');
     const url = new URL(req.url, 'http://localhost');
     const action = url.pathname.startsWith(apiRoot) ? url.pathname.slice(apiRoot.length) : '';
@@ -262,7 +284,7 @@ async function route(req, res, peer) {
       }
     }
 
-    if (url.pathname === `${routeRoot}download` && req.method === 'GET') {
+    if (url.pathname === `${routeRoot}/download` && req.method === 'GET') {
       const name = url.searchParams.get('name') || '';
       if (!/^dsh-workspace-[a-zA-Z0-9_-]+-\d{8}-\d{6}\.tar\.gz$/.test(name)) {
         throw Object.assign(new Error('下载文件名无效'), { status: 400 });
@@ -291,10 +313,16 @@ async function route(req, res, peer) {
 }
 
 export const name = 'dsh-workspace-manager';
-export const inject = ['webServer'];
+export const inject = ['connection', 'connection.authentication', 'webServer'];
 
 export function apply(ctx) {
-  ctx.inject(['webServer'], web => {
-    web.effect(() => web.webServer.register({ kind: 'prefix', path: routeRoot, auth: 'required', handler: route }), 'dsh-workspace-manager HTTP routes');
+  ctx.inject(['connection', 'connection.authentication'], connection => {
+    ctx.inject(['webServer'], web => {
+      web.effect(() => web.webServer.register({
+        kind: 'prefix',
+        path: routeRoot,
+        handler: (req, res) => route(req, res, connection.connection),
+      }), 'dsh-workspace-manager HTTP routes');
+    });
   });
 }

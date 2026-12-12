@@ -2,7 +2,7 @@ import { readFile, statfs } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-const routeRoot = '/dsh-server-monitor/';
+const routeRoot = '/dsh-server-monitor';
 let previousCpu = null;
 
 async function readCpuTimes() {
@@ -53,9 +53,31 @@ function json(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-async function route(req, res, peer) {
-  if (!peer) return json(res, 401, { error: '请先通过 DSH 登录' });
-  if (req.method !== 'GET' || new URL(req.url, 'http://localhost').pathname !== `${routeRoot}api/status`) {
+function admitOwnerRequest(connection, req, res) {
+  let admission;
+  try { admission = connection?.admit(req); }
+  catch {
+    json(res, 503, { error: 'DSH 登录验证暂不可用' });
+    return false;
+  }
+  if (!admission || typeof admission !== 'object') {
+    json(res, 503, { error: 'DSH 登录验证暂不可用' });
+    return false;
+  }
+  if ('rejection' in admission) {
+    json(res, admission.rejection, { error: '请先通过 DSH 登录' });
+    return false;
+  }
+  if (admission.peer?.principal?.kind !== 'owner') {
+    json(res, 403, { error: '只有 DSH 所有者可以查看服务器状态' });
+    return false;
+  }
+  return true;
+}
+
+async function route(req, res, connection) {
+  if (!admitOwnerRequest(connection, req, res)) return;
+  if (req.method !== 'GET' || new URL(req.url, 'http://localhost').pathname !== `${routeRoot}/api/status`) {
     return json(res, 404, { error: '监控接口不存在' });
   }
 
@@ -86,10 +108,16 @@ async function route(req, res, peer) {
 }
 
 export const name = 'dsh-server-monitor';
-export const inject = ['webServer'];
+export const inject = ['connection', 'connection.authentication', 'webServer'];
 
 export function apply(ctx) {
-  ctx.inject(['webServer'], web => {
-    web.effect(() => web.webServer.register({ kind: 'prefix', path: routeRoot, auth: 'required', handler: route }), 'dsh-server-monitor HTTP routes');
+  ctx.inject(['connection', 'connection.authentication'], connection => {
+    ctx.inject(['webServer'], web => {
+      web.effect(() => web.webServer.register({
+        kind: 'prefix',
+        path: routeRoot,
+        handler: (req, res) => route(req, res, connection.connection),
+      }), 'dsh-server-monitor HTTP routes');
+    });
   });
 }
