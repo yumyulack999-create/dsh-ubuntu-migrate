@@ -63,9 +63,9 @@ case "$cmd" in
     fi
     exec python3 "$PY" --home "$DSH_HOME" export "$@"
     ;;
-  import)
+  import|import-upload)
     for a in "$@"; do
-      case "$a" in -h|--help) exec python3 "$PY" --home "$DSH_HOME" import "$@" ;; esac
+      case "$a" in -h|--help) exec python3 "$PY" --home "$DSH_HOME" "$cmd" "$@" ;; esac
     done
 
     # 注册表改完要重启才生效；服务在跑时它的内存副本会覆盖我们的改动
@@ -85,7 +85,7 @@ case "$cmd" in
       fi
       warn "--force：服务在跑也照做，导入后请立刻 ~/dshctl.sh restart"
     fi
-    exec python3 "$PY" --home "$DSH_HOME" import "$@"
+    exec python3 "$PY" --home "$DSH_HOME" "$cmd" "$@"
     ;;
   *)
     die "未知子命令：$cmd（list|export|inspect|import）"

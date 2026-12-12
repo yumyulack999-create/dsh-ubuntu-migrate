@@ -95,6 +95,9 @@ bash scripts/workspace.sh import 包.tar.gz      # 合并进本机 DSH_HOME（�
 才备份后替换；`--map 旧路径=新路径` 可以把工作区还原到别的目录——这时会逐帧改写会话日志
 头部里的 `cwd`（DSH 会校验它与所在目录一致，不改就会被判 `corrupt session log`）。
 
+在界面里也能用：导出后包会作为文件卡片出现，点一下即下载；导入把 `.tar.gz` 拖进对话，
+再跑 `bash scripts/workspace.sh import-upload`（自动找最新上传的包）。
+
 细节（projectKey 编码、投影缓存、服务在跑时的覆盖风险）见 [docs/WORKSPACE.md](docs/WORKSPACE.md)。
 
 ---

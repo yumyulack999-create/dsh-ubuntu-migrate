@@ -26,6 +26,27 @@ DSH 里的「工作区」是三样东西的组合：
 
 ---
 
+## 在界面里用（不敲命令）
+
+**导出 → 直接下载**：包导出到工作区目录后，会以文件卡片出现在对话里，点一下即下载。
+
+```bash
+bash scripts/workspace.sh export --workspace /srv/myproj -o /srv/myproj/.ws-exports
+# 然后在对话里让它 present（或直接在界面的文件面板里下载）
+```
+
+**导入 → 界面上直接拖**：把 `.tar.gz` 拖进对话（走附件上传，落到
+`$DSH_HOME/attachments/v1/objects/`），然后：
+
+```bash
+bash scripts/workspace.sh import-upload          # 自动找最新上传的 gzip 包
+bash scripts/workspace.sh import-upload --dry-run
+```
+
+`import-upload` 会按 gzip 魔数 + 修改时间挑出最新那个上传文件，其余参数与 `import`
+完全一致（`--map` / `--target` / `--restore-files` / `--force`）。
+注意导入要停服务：界面终端里先 `~/dshctl.sh stop`（会断开界面），或用 SSH 执行。
+
 ## 常用命令
 
 ```bash

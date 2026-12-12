@@ -746,6 +746,39 @@ def safe_extract_payload(tf: tarfile.TarFile, dest: Path) -> None:
     tf.extractall(dest)
 
 
+def latest_uploaded_archive(home: Path) -> Path | None:
+    """在 attachments 里找最新的 gzip 包（界面拖文件进来后落在这里）。"""
+    root = home / "attachments" / "v1" / "objects"
+    if not root.is_dir():
+        return None
+    candidates = []
+    for p in root.rglob("*"):
+        if not p.is_file() or p.stat().st_size < 1024:
+            continue
+        try:
+            with p.open("rb") as fh:
+                if fh.read(2) != b"\x1f\x8b":      # gzip magic
+                    continue
+        except OSError:
+            continue
+        candidates.append((p.stat().st_mtime, p))
+    if not candidates:
+        return None
+    candidates.sort()
+    return candidates[-1][1]
+
+
+def cmd_import_upload(args) -> int:
+    """导入界面上传的最新归档：workspace.sh import-upload"""
+    home = dsh_home(args.home)
+    archive = latest_uploaded_archive(home)
+    if archive is None:
+        die("attachments 里没有找到 .tar.gz 上传文件（先在界面上把包拖进对话）")
+    say(f"发现最新上传：{archive.name}（{human(archive.stat().st_size)}）")
+    args.archive = str(archive)
+    return cmd_import(args)
+
+
 def cmd_import(args) -> int:
     archive = Path(args.archive).expanduser().resolve()
     if not archive.is_file():
@@ -1132,6 +1165,19 @@ def build_parser() -> argparse.ArgumentParser:
     mp.add_argument("--force", action="store_true", help="冲突时备份后覆盖；跳过摘要错误")
     mp.add_argument("--dry-run", action="store_true")
     mp.set_defaults(func=cmd_import)
+
+    up = sub.add_parser("import-upload", help="导入界面里刚上传的最新归档（attachments 自动识别）")
+    up.add_argument("--target", help="把（唯一的）工作区改到新路径")
+    up.add_argument("--map", action="append", metavar="OLD=NEW", help="路径映射，可重复")
+    up.add_argument("--as-title", help="重命名导入的工作区标题")
+    up.add_argument("--merge", choices=["auto", "new", "skip"], default="auto")
+    up.add_argument("--restore-files", action="store_true")
+    up.add_argument("--with-cache", action="store_true")
+    up.add_argument("--no-flags", action="store_true")
+    up.add_argument("--keep-history-text", action="store_true")
+    up.add_argument("--force", action="store_true")
+    up.add_argument("--dry-run", action="store_true")
+    up.set_defaults(func=cmd_import_upload)
     return p
 
 
