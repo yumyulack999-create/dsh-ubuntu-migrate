@@ -57,7 +57,7 @@ case "${1:-status}" in
     grep -oE "http://[0-9a-zA-Z.-]+(:[0-9]+)?/\?token=[A-Za-z0-9_-]*" "$DSH_HOME/logs/service.log" | tail -1
     [ -n "$DSH_PUBLIC_URL" ] && echo "（首次访问用上面地址；之后直接开 ${DSH_PUBLIC_URL}）"
     ;;
-  verify) bash "${DSH_VERIFY:-$HOME/dsh-ubuntu-migrate/scripts/verify.sh}" 2>&1 | tail -20 ;;
+  verify) exec bash "${DSH_VERIFY:-$HOME/dsh-ubuntu-migrate/scripts/verify.sh}" ;;
   watchdog) tail -n 20 "$DSH_HOME/logs/watchdog.log" 2>/dev/null || echo "无记录" ;;
   access)
     shift || true

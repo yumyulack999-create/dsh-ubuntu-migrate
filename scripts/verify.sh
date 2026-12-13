@@ -6,6 +6,7 @@ DSH_HOME="${DSH_HOME:-$HOME/dsh-home}"
 DSH_PREFIX="${DSH_PREFIX:-$HOME/.local}"
 export PATH="$DSH_PREFIX/node/bin:$DSH_PREFIX/bin:$PATH"
 DSH_PROFILE="${DSH_PROFILE:-web}"
+DSH_VERIFY_SKIP_PURGE="${DSH_VERIFY_SKIP_PURGE:-0}"
 DSH_BIN="$DSH_PREFIX/bin/dsh"
 DSH_CLI="$DSH_PREFIX/lib/node_modules/@deepseek-ai/dsh/lib/bin.js"
 PROFILE_DIR="$DSH_HOME/profiles/$DSH_PROFILE"
@@ -29,10 +30,10 @@ pnpm -v >/dev/null 2>&1 && pass "pnpm $(pnpm -v)" || fail "pnpm 不可用（dsh 
 [ -f "$DSH_CLI" ] && pass "CLI 入口存在：$DSH_CLI" || fail "CLI 入口缺失"
 
 echo "== 配置 =="
-[ -f "$DSH_HOME/prompt-inject.md" ] && pass "prompt-inject.md（$(wc -c <"$DSH_HOME/prompt-inject.md") 字节）" || fail "prompt-inject.md 缺失"
+[ -f "$DSH_HOME/prompt-inject.md" ] && pass "prompt-inject.md（$(wc -c <"$DSH_HOME/prompt-inject.md") 字节）" || printf '  [--] 未配置个人 prompt-inject.md（可选）\n'
 [ -f "$PROFILE_DIR/cordis.patch.yml" ] && pass "profile 补丁层存在" || fail "profile 补丁层缺失"
-[ -d "$DSH_HOME/.agent-presets" ] && pass "助手预设：$(ls "$DSH_HOME/.agent-presets" | tr '\n' ' ')" || fail "助手预设缺失"
-[ -d "$DSH_HOME/redteam/skills" ] && pass "红队技能 $(ls "$DSH_HOME/redteam/skills" | wc -l) 个" || fail "红队技能缺失"
+[ -d "$DSH_HOME/.agent-presets" ] && pass "助手预设目录就位（$(find "$DSH_HOME/.agent-presets" -mindepth 1 -maxdepth 1 -type d | wc -l) 个）" || printf '  [--] 未提供个人助手预设（可选）\n'
+[ -d "$DSH_HOME/redteam/skills" ] && pass "红队技能目录就位（$(find "$DSH_HOME/redteam/skills" -maxdepth 1 -type f -name '*.md' | wc -l) 个）" || printf '  [--] 未提供红队技能（可选）\n'
 [ -f "$DSH_HOME/.env" ] && pass ".env 存在（权限 $(stat -c %a "$DSH_HOME/.env")）" || fail ".env 缺失"
 if grep -q '^DEEPKEY_API_KEY=.\+' "$DSH_HOME/.env" 2>/dev/null; then
   pass "DEEPKEY_API_KEY 已填"
@@ -42,7 +43,17 @@ fi
 
 echo "== 插件 =="
 for p in dsh-purge-community dsh-qwen-studio yaml; do
-  [ -d "$PROFILE_DIR/node_modules/$p" ] && pass "$p 已安装" || fail "$p 未安装"
+  if [ -d "$PROFILE_DIR/node_modules/$p" ]; then
+    pass "$p 已安装"
+  elif [ "$p" = dsh-purge-community ]; then
+    if [ "$DSH_VERIFY_SKIP_PURGE" = 1 ]; then
+      printf '  [--] 按 DSH_VERIFY_SKIP_PURGE 跳过 Purge（本次安装使用 --skip-plugins）\n'
+    else
+      fail "$p 未安装"
+    fi
+  else
+    printf '  [--] %s 未随源码包提供（可选插件）\n' "$p"
+  fi
 done
 
 echo "== purge 补丁 =="
@@ -50,13 +61,32 @@ if [ -f "$PURGE_DIR/bin/community.js" ]; then
   DSH_HOME="$DSH_HOME" DSH_PROFILE="$DSH_PROFILE" PURGE_DSH_CLI="$DSH_CLI" PURGE_PROFILE_DIR="$PROFILE_DIR" \
     node "$PURGE_DIR/bin/community.js" status 2>&1 | tail -n 25 | sed 's/^/  /'
 else
-  fail "purge CLI 缺失，无法查询补丁状态"
+  if [ "$DSH_VERIFY_SKIP_PURGE" = 1 ]; then
+    printf '  [--] 按 DSH_VERIFY_SKIP_PURGE 跳过 Purge 状态\n'
+  else
+    fail "purge CLI 缺失，无法查询补丁状态"
+  fi
+fi
+if [ -f "$DSH_HOME/dsh-purge/tuning.json" ]; then
+  if python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("contextManagement") is True)' "$DSH_HOME/dsh-purge/tuning.json" | grep -q True; then
+    pass "上下文管理补丁 #18/#19 已启用"
+  else
+    printf '  [--] 上下文管理补丁 #18/#19 未启用\n'
+  fi
+else
+  printf '  [--] 上下文管理补丁 #18/#19 未启用\n'
 fi
 
 echo "== 配置合成 =="
 if "$DSH_BIN" --profile "$DSH_PROFILE" --dump-config >/tmp/dsh-verify-dump.txt 2>/tmp/dsh-verify-dump.err; then
   pass "dump-config 通过（$(wc -l </tmp/dsh-verify-dump.txt) 行）"
-  grep -q 'dsh-purge\|dsh-purge-community' /tmp/dsh-verify-dump.txt && pass "purge 已在合成树内" || printf '  [--] 合成树里没看到 purge 条目（按 web bundle 组合确认）\n'
+  if grep -q 'dsh-purge\|dsh-purge-community' /tmp/dsh-verify-dump.txt; then
+    pass "purge 已在合成树内"
+  elif [ "$DSH_VERIFY_SKIP_PURGE" = 1 ]; then
+    printf '  [--] 本次使用 --skip-plugins，未加载 Purge\n'
+  else
+    fail "合成树里没有 Purge 补丁"
+  fi
   grep -q 'dsh-qwen-studio' /tmp/dsh-verify-dump.txt && pass "qwen-studio 已在合成树内" || printf '  [--] 合成树里没看到 qwen-studio\n'
 else
   fail "dump-config 失败，详情：/tmp/dsh-verify-dump.err"

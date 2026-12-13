@@ -1,12 +1,31 @@
 # 更新记录
 
-版本号描述的是**这个迁移器自身**，与 DSH / purge 的版本无关；1.x 全系验证过的组合是
-DSH `0.2.2-rc.3` + purge `1.7.26` + Node ≥ 24.9。
+版本号描述的是**这个迁移器自身**，与 DSH / purge 的版本无关；当前默认验证组合是
+DSH `0.2.2-rc.3` + Purge Community `1.7.33` + Node ≥ 24.9。
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，日期为 UTC。
 
 ---
 
+## [1.3.0] - 2026-12-13
+
+### 修复
+
+- 源码克隆安装改用固定的 Purge Community GitHub Release tarball；不再请求 npm 上不存在的 `dsh-purge-community@1.7.26`。
+- 应用宿主补丁前读取 Purge 兼容性状态；未确认兼容时停止写入。
+- 缺少个人 payload 时创建安全默认值并保留已有用户配置，不再因 `cp` 缺文件中断。
+- Node 检查前将 `~/.local/node/bin` 加入 PATH，重跑安装能找到先前下载的 Node。
+- 默认本机访问不再调用需要 root 的访问配置脚本；非 local 访问配置失败时明确终止。
+- 安装成功后启动 Web 服务并运行验收；`dshctl verify` 正确返回验收失败状态。
+- 默认启用上下文补丁 #18/#19，并可用 `DSH_PURGE_CONTEXT_MANAGEMENT=false` 关闭。
+- qwen/yaml 缺少本地包时按可选插件处理；验收将可选 payload 与插件标为 `[--]`。
+- 新增 `docs/DEPLOYMENT.md`，说明首次部署、SSH 隧道和故障排查。
+
+### 验收
+
+- Ubuntu 26.04.1：`bash -n` 全部安装脚本通过；源码缺个人 payload 的 `install.sh --dry-run` 通过；临时 `DSH_HOME` 安装创建了默认配置并在重跑时保留用户提示词；现有部署 `verify.sh` 17 项通过、0 项失败。
+
+---
 ## [1.2.0] - 2026-12-13
 
 ### 新增

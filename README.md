@@ -5,13 +5,13 @@
 
 > DSH 官方桌面版只发布 Windows / macOS 包（`package:mac-arm64` / `mac-x64` / `win-x64`），
 > Linux 上没有 Electron 桌面包。所以本项目的路线是：**官方 CLI + 浏览器 Web UI**，
-> `profile = web`。这也是 purge 1.7.26 声明支持的组合（`profiles: desktop, web`）。
+> `profile = web`。默认使用 Purge Community 1.7.33，并在应用补丁前检查 Web 宿主兼容性。
 
 一句话：给你一个 `bash install.sh` 就能在 Ubuntu 上复刻便携版体验（配置、注入、预设、
 红队技能、purge 补丁、看门狗、可选公网反代）的迁移器；再给你一套
 `scripts/workspace.sh`，把工作区连同**会话记忆**一起搬到别的机器。
 
-当前版本 **v1.2.0** · [更新记录](CHANGELOG.md)
+当前版本 **v1.3.0** · [更新记录](CHANGELOG.md)
 
 ---
 
@@ -27,8 +27,8 @@
 
 ## 能力
 
-- **同版本重建**：DSH `0.2.2-rc.3` + purge `1.7.26`（版本对得上，补丁锚点才命中）
-- **零 GitHub 依赖**：三个插件打成本地 `.tgz`（purge / qwen-studio / yaml），离线也能装
+- **兼容性检查**：DSH `0.2.2-rc.3` + Purge Community `1.7.33`；先检查 Web 宿主资格再应用
+- **正确安装来源**：Purge 使用固定 GitHub Release `.tgz`，不使用 npm 上不存在的版本号；qwen/yaml 本地包为可选
 - **配置迁移**：`prompt-inject.md`、`cordis.patch.yml`（桌面条目改写成 web 语义）、
   `.agent-presets`、红队技能库、qwen-studio 状态
 - **路径修正**：把 `C:\Users\<you>\.dsh\...` 残留改写成新的 `$DSH_HOME`
@@ -57,16 +57,14 @@ cd dsh-ubuntu-migrate
 # 2. 看计划（不改任何文件）
 bash install.sh --dry-run
 
-# 3. 正式装（缺 Node 时脚本自己下官方 Node 24 到 ~/.local/node）
-bash install.sh --install-node
+# 3. 正式安装（缺 Node 时自动下载官方 Node 24 到 ~/.local/node）
+bash install.sh
 ```
 
-装完：
+安装脚本会启动服务并执行验收。运行 `~/dshctl.sh token` 取得首次访问 URL。服务默认仅绑定 `127.0.0.1:3080`。从其他电脑访问时，在客户端保持 SSH 隧道运行，再打开该 URL：
 
 ```bash
-~/dshctl.sh start      # 起服务（127.0.0.1:3080）
-~/dshctl.sh token      # 打印带 token 的首次访问地址
-~/dshctl.sh verify     # 15 项验收
+ssh -L 3080:127.0.0.1:3080 <Ubuntu用户名>@<Ubuntu-IP>
 ```
 
 模型 key 两种填法（任选）：
@@ -187,29 +185,28 @@ docs/ACCESS.md          访问模式配置手册（跳板/TLS/白名单）
 payload/cordis.patch.yml   profile 补丁层（web 语义）
 ```
 
-`payload/` 里需要你放自己的内容（见 `payload/README.md`）：`prompt-inject.md`、`agent-presets/`、
-`redteam/`、`qwen-studio/`。完整的预配置包见 **Release** 里的 `.tar.gz`。
+`payload/` 里的个人内容均可选；缺少时会建立安全默认配置，不会中断安装，也不会覆盖已有个人文件。详见 [payload/README.md](payload/README.md) 和 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。完整的预配置包见 **Release** 里的 `.tar.gz`。
 
 ## 安装流程（install.sh 九段）
 
 1. 基础依赖（curl / tar / git / python3）
-2. Node ≥ 24.9（缺失时按 `--install-node` 下载官方包到 `~/.local/node`，不需要 sudo）
+2. Node ≥ 24.9（缺失时自动下载官方包到 `~/.local/node`，不需要 sudo；重跑会识别此安装）
 3. pnpm 11（`dsh plugin` 转发给它）
 4. `@deepseek-ai/dsh@0.2.2-rc.3` → `~/.local`
-5. 初始化 `web` profile（官方模板 `dsh-base` + `dsh-web-app`）并装三个本地 tgz
+5. 初始化 `web` profile，安装并核验 Purge；Release 包中有本地 qwen/yaml 时再安装
 6. 铺配置（注入 / 预设 / 红队 / qwen），写 profile 补丁层
 7. 路径修正 + 生成 `.env`（600）+ 持久化公网参数
-8. purge 重打补丁（逐条报告 applied / skipped / na）
-9. 守护（cron 看门狗）+ `--dump-config` 自检
+8. 检查 Purge 与 Web 宿主兼容性，默认启用上下文补丁 #18/#19 后重打宿主补丁
+9. 安装守护，启动服务并运行 `--dump-config` 与验收清单
 
 ## 验收标准
 
-`~/dshctl.sh verify` 应全部 `[ok]`：
+`~/dshctl.sh verify` 的必需项应全部 `[ok]`；个人 payload、qwen/yaml 插件和新建工作区会标为可选：
 
 ```
 node v24.x · pnpm 11.x · dsh 0.2.2-rc.3 · CLI 入口
-prompt-inject.md · profile 补丁层 · 助手预设 · 红队技能数量 · .env 权限
-dsh-purge-community · dsh-qwen-studio · yaml
+profile 补丁层 · .env 权限（个人 prompt / 预设 / 红队技能为可选）
+Purge Community（必需）· dsh-qwen-studio / yaml（可选）
 dump-config 通过 · purge 在合成树内 · qwen-studio 在合成树内
 工作区工具就位 · 工作区注册表可解析 · 会话目录计数
 ```
@@ -244,17 +241,18 @@ dump-config 通过 · purge 在合成树内 · qwen-studio 在合成树内
 | 组件 | 版本 | 状态 |
 |---|---|---|
 | DSH | 0.2.2-rc.3 | 实测通过（Ubuntu 22.04 / Node 24.23） |
-| purge | 1.7.26 | `compatible`，65 条宿主补丁 applied |
-| qwen-studio | 3.1.3 | 随包安装，remote 模式 |
+| Purge Community | 1.7.33 | 支持 DSH Web `0.2.2-rc.3`，宿主不适用项按平台跳过 |
+| qwen-studio | 3.1.3 | Release 附带时安装，remote 模式 |
 | Ubuntu | 22.04 / 24.04 | 22.04 实测 |
 | Node | ≥ 24.9.0 | DSH 硬要求 |
 
 ## 更新记录
 
-当前版本 **v1.2.0**（完整变更见 [CHANGELOG.md](CHANGELOG.md)，或 `git describe --tags --always`）。
+当前版本 **v1.3.0**（完整变更见 [CHANGELOG.md](CHANGELOG.md)，或 `git describe --tags --always`）。
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| **1.3.0** | 2026-12-13 | 源码克隆部署、Purge Release 安装与兼容检查、可选 payload、安全默认值、自动启动验收 |
 | **1.2.0** | 2026-12-13 | `access.sh` 访问模式（跳板/网关/WG），固化两台 VPS 实测的 5 个坑 |
 | **1.1.2** | 2026-12-12 | `verify.sh` 开头报告迁移器版本（`git describe`），README/CHANGELOG 同步 |
 | **1.1.1** | 2026-12-12 | 隐私清理：`fix-paths.sh` 去掉硬编码用户名、按 `C:\Users\<任意用户>\.dsh` 模式识别；文档示例路径中性化 |
